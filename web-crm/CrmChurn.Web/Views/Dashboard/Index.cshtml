@@ -1,0 +1,262 @@
+﻿@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+
+    // Dữ liệu cho biểu đồ: chỉ là bản sao các con số đã tính ở controller, nhúng dưới dạng JSON
+    var duLieu = new
+    {
+        tenure = new
+        {
+            nhan = Model.Tenure.Select(t => t.Nhan),
+            churn = Model.Tenure.Select(t => t.TyLeChurn),
+            retention = Model.Tenure.Select(t => t.Retention)
+        },
+        phi = new
+        {
+            nhan = Model.PhiTheoHopDong.Select(p => p.HopDong),
+            gia = Model.PhiTheoHopDong.Select(p => p.PhiTrungBinh)
+        },
+        ruiro = new
+        {
+            nhan = Model.RuiRo.Where(r => r.Muc != "None").Select(r => HienThi.NhanRuiRo(r.Muc)),
+            tyle = Model.RuiRo.Where(r => r.Muc != "None").Select(r => r.TyLe)
+        },
+        kenh = new
+        {
+            nhan = Model.TheoKenh.Select(k => k.Ten),
+            tyle = Model.TheoKenh.Select(k => k.TyLe)
+        },
+        thang = new
+        {
+            nhan = Model.TheoThang.Select(t => t.Thang),
+            complaint = Model.TheoThang.Select(t => t.TyLeComplaint)
+        },
+        ticket = new
+        {
+            nhan = Model.TicketTheoTrangThai.Select(t => t.Ten),
+            tyle = Model.TicketTheoTrangThai.Select(t => t.TyLe)
+        }
+    };
+    int chuaCoDuBao = Model.RuiRo.Where(r => r.Muc == "None").Sum(r => r.SoKhach);
+}
+
+<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+
+<div class="dash">
+    <h1>Dashboard CRM</h1>
+    <p class="dash-note">
+        Số liệu nhóm Khách hàng và Dự báo tính trên bộ dữ liệu mẫu IBM Telco; nhóm Tương tác và Ticket chủ yếu là dữ liệu mô phỏng (có cả vài dòng nhập tay).
+        Nhãn churn là nhãn của dữ liệu mẫu, không phải khách đã rời bỏ thật. Mức rủi ro chỉ hỗ trợ nhân viên chăm sóc, không phải nguyên nhân khiến khách rời bỏ.
+    </p>
+
+    <div class="dash-stick">
+        <form method="get" asp-action="Index" class="dash-card dash-fil" aria-label="Bộ lọc dashboard">
+            <label>
+                Hợp đồng
+                <select name="contract" class="dash-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var h in CustomerListViewModel.CacHopDong)
+                    {
+                        <option value="@h" selected="@(Model.Contract == h)">@h</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Loại internet
+                <select name="internet" class="dash-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var i in DashboardViewModel.CacInternet)
+                    {
+                        <option value="@i" selected="@(Model.Internet == i)">@i</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Thanh toán
+                <select name="payment" class="dash-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var p in DanhMucTelco.ThanhToan)
+                    {
+                        <option value="@p" selected="@(Model.Payment == p)">@p</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Nhóm tenure
+                <select name="tenureGroup" class="dash-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var n in NhomTenure.DanhSach)
+                    {
+                        <option value="@n.Khoa" selected="@(Model.TenureGroup == n.Khoa)">@n.Nhan</option>
+                    }
+                </select>
+            </label>
+            <button type="submit" class="dash-btn">Áp dụng</button>
+            <a asp-action="Index" class="dash-btn sec">Xóa lọc</a>
+        </form>
+        <nav class="dash-jump" aria-label="Nhảy tới nhóm">
+            <a href="#kh">Khách hàng</a><a href="#db">Dự báo</a><a href="#tt">Tương tác</a><a href="#tk">Ticket</a>
+        </nav>
+    </div>
+
+    @* ---------- Thẻ KPI ---------- *@
+    <div class="dash-g" style="margin-top:16px">
+        <div class="dash-card dash-kpi"><small>Tổng khách</small><b>@Model.TongKhach.ToString("N0")</b><small>Dữ liệu mẫu IBM@(Model.CoKhach ? "" : "")</small></div>
+        <div class="dash-card dash-kpi"><small>Khách có nhãn churn</small><b>@Model.SoNhanChurn.ToString("N0")</b><small>Nhãn dữ liệu mẫu, không phải rời bỏ thật</small></div>
+        <div class="dash-card dash-kpi"><small>Tỷ lệ nhãn churn</small><b>@Model.TyLeNhanChurn.ToString("0.0")%</b><small>Dữ liệu mẫu IBM</small></div>
+        <div class="dash-card dash-kpi"><small>Mức phí hằng tháng TB</small><b>@(Model.PhiTrungBinh?.ToString("0.00") ?? "—")</b><small>Mức phí hằng tháng (dữ liệu mẫu)</small></div>
+    </div>
+
+    @* ---------- Khách hàng ---------- *@
+    <div class="dash-sech" id="kh"><h2>Khách hàng</h2><span class="dash-tag f">Chịu bộ lọc</span><span class="dash-tag">Dữ liệu mẫu IBM</span></div>
+    @if (!Model.CoKhach)
+    {
+        <div class="dash-state">Không có dữ liệu cho bộ lọc này. Hãy chọn lại bộ lọc.</div>
+    }
+    else
+    {
+        <div class="dash-g">
+            <div class="dash-card">
+                <p class="dash-h">Churn theo nhóm tenure</p>
+                <span class="dash-src">Tỷ lệ nhãn churn = số nhãn Yes chia số khách của nhóm</span>
+                <div class="dash-cv"><canvas id="c-tenure" role="img" aria-label="Cột tỷ lệ nhãn churn theo nhóm tenure"></canvas></div>
+            </div>
+            <div class="dash-card">
+                <p class="dash-h">Retention proxy theo tenure</p>
+                <span class="dash-src">Ước lượng từ ảnh chụp một thời điểm, không phải tỷ lệ giữ chân theo thời gian</span>
+                <div class="dash-cv"><canvas id="c-retention" role="img" aria-label="Đường retention proxy theo nhóm tenure"></canvas></div>
+            </div>
+            <div class="dash-card">
+                <p class="dash-h">Mức phí hằng tháng theo hợp đồng</p>
+                <span class="dash-src">Mức phí hằng tháng (dữ liệu mẫu), không phải doanh thu</span>
+                <div class="dash-cv"><canvas id="c-phi" role="img" aria-label="Cột mức phí hằng tháng trung bình theo hợp đồng"></canvas></div>
+            </div>
+            <div class="dash-card">
+                <p class="dash-h">Phân khúc</p>
+                <span class="dash-src">Hợp đồng × tenure × bậc giá (tam phân vị mức phí tính trên toàn bộ khách)</span>
+                <div class="dash-scroll">
+                    <table class="dash-t">
+                        <caption>Mỗi dòng là một phân khúc có khách</caption>
+                        <thead><tr><th>Hợp đồng</th><th>Tenure</th><th>Bậc giá</th><th>Số khách</th><th>Nhãn churn</th><th>Phí TB</th></tr></thead>
+                        <tbody>
+                            @foreach (var k in Model.PhanKhuc)
+                            {
+                                <tr>
+                                    <td>@k.HopDong</td>
+                                    <td>@k.NhomTenureNhan</td>
+                                    <td>@k.BacGiaNhan</td>
+                                    <td>@k.SoKhach.ToString("N0")</td>
+                                    <td>@k.TyLeChurn.ToString("0.0")%</td>
+                                    <td>@k.PhiTrungBinh.ToString("0.00")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    @* ---------- Dự báo ---------- *@
+    <div class="dash-sech" id="db"><h2>Dự báo</h2><span class="dash-tag f">Chịu bộ lọc</span></div>
+    @if (!Model.CoKhach)
+    {
+        <div class="dash-state">Không có dữ liệu cho bộ lọc này.</div>
+    }
+    else
+    {
+        <div class="dash-g">
+            <div class="dash-card">
+                <p class="dash-h">Phân bố mức rủi ro</p>
+                <span class="dash-src">Mức lưu lúc dự báo (dự báo mới nhất của mỗi khách); chỉ hiển thị, không gợi ý hành động. Chưa có dự báo: @chuaCoDuBao.ToString("N0") khách</span>
+                <div class="dash-cv"><canvas id="c-ruiro" role="img" aria-label="Cột tỷ lệ khách theo mức rủi ro Thấp, Trung bình, Cao"></canvas></div>
+            </div>
+            <div class="dash-card">
+                <p class="dash-h">Khách điểm cao nhất</p>
+                <span class="dash-src">10 khách có xác suất cao nhất, sắp giảm dần · chỉ để xem xét</span>
+                @if (Model.KhachCao.Count == 0)
+                {
+                    <div class="dash-state">Chưa có dự báo nào.</div>
+                }
+                else
+                {
+                    <table class="dash-t">
+                        <caption>Chọn mã khách để mở hồ sơ</caption>
+                        <thead><tr><th>Mã khách</th><th>Xác suất</th><th>Mức</th></tr></thead>
+                        <tbody>
+                            @foreach (var k in Model.KhachCao)
+                            {
+                                <tr>
+                                    <td><a asp-controller="Customers" asp-action="Details" asp-route-id="@k.CustomerId">@k.CustomerId</a></td>
+                                    <td>@k.Probability.ToString("0.0000")</td>
+                                    <td><span class="badge @HienThi.LopRuiRo(k.RiskLevel)">@HienThi.NhanRuiRo(k.RiskLevel)</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    }
+
+    @* ---------- Tương tác ---------- *@
+    <div class="dash-sech" id="tt"><h2>Tương tác</h2><span class="dash-tag">Không chịu bộ lọc</span><span class="dash-tag">Dữ liệu mô phỏng</span></div>
+    <div class="dash-g">
+        <div class="dash-card">
+            <p class="dash-h">Tương tác theo kênh</p>
+            <span class="dash-src">Tổng @Model.TongTuongTac.ToString("N0") tương tác</span>
+            <div class="dash-cv"><canvas id="c-kenh" role="img" aria-label="Cột tỷ trọng tương tác theo kênh"></canvas></div>
+        </div>
+        <div class="dash-card">
+            <p class="dash-h">Tỷ lệ Complaint theo tháng</p>
+            <span class="dash-src">Số tương tác loại Complaint chia tổng tương tác của tháng</span>
+            <div class="dash-cv"><canvas id="c-complaint" role="img" aria-label="Đường tỷ lệ Complaint theo tháng"></canvas></div>
+        </div>
+        <div class="dash-card">
+            <p class="dash-h">Tương tác theo loại</p>
+            <span class="dash-src">Inquiry, Support, Complaint, Renewal</span>
+            <table class="dash-t">
+                <thead><tr><th>Loại</th><th>Số tương tác</th><th>Tỷ trọng</th></tr></thead>
+                <tbody>
+                    @foreach (var l in Model.TheoLoai)
+                    {
+                        <tr><td>@l.Ten</td><td>@l.So.ToString("N0")</td><td>@l.TyLe.ToString("0.0")%</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @* ---------- Ticket ---------- *@
+    <div class="dash-sech" id="tk"><h2>Ticket</h2><span class="dash-tag">Không chịu bộ lọc</span><span class="dash-tag">Dữ liệu mô phỏng</span></div>
+    <div class="dash-g">
+        <div class="dash-card">
+            <p class="dash-h">Ticket theo trạng thái</p>
+            <span class="dash-src">Tổng @Model.TongTicket.ToString("N0") ticket</span>
+            <div class="dash-cv"><canvas id="c-ticket" role="img" aria-label="Cột tỷ trọng ticket theo trạng thái Open, InProgress, Closed"></canvas></div>
+        </div>
+        <div class="dash-card">
+            <p class="dash-h">Chỉ số xử lý</p>
+            <span class="dash-src">Quá hạn: chưa Closed và tồn đọng hơn @Model.NguongQuaHanNgay ngày tính từ ngày mốc của dữ liệu (SnapshotDate)</span>
+            <table class="dash-t">
+                <caption>Thời gian xử lý và điểm hài lòng tính trên ticket Closed</caption>
+                <tbody>
+                    <tr><th>Thời gian xử lý trung bình</th><td>@(Model.GioXuLyTrungBinh.HasValue? Model.GioXuLyTrungBinh.Value.ToString("0.0") + " giờ" : "—")</td></tr>
+                    <tr><th>Điểm hài lòng trung bình</th><td>@(Model.HaiLongTrungBinh.HasValue? Model.HaiLongTrungBinh.Value.ToString("0.00") + " / 5" : "—")</td></tr>
+                    <tr><th>Ticket quá hạn</th><td>@Model.TicketQuaHan.ToString("N0")</td></tr>
+                    @foreach (var u in Model.TicketTheoUuTien)
+                    {
+                        <tr><th>Ưu tiên @u.Ten</th><td>@u.So.ToString("N0") (@u.TyLe.ToString("0.0")%)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="dash-data">@Json.Serialize(duLieu)</script>
+
+@section Scripts {
+    <script src="~/lib/chart.js/chart.umd.js"></script>
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}

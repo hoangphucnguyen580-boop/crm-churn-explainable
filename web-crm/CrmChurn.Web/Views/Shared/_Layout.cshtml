@@ -43,6 +43,9 @@
                             @if (User.IsInRole("Manager") || User.IsInRole("Admin"))
                             {
                                 <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                                </li>
+                                <li class="nav-item">
                                     <a class="nav-link text-dark" asp-controller="RiskConfig" asp-action="Index">Ngưỡng rủi ro</a>
                                 </li>
                             }
